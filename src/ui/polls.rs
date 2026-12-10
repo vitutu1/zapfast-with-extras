@@ -41,8 +41,8 @@ pub fn create(app: &mut App, ui: &mut egui::Ui, chat: &str) {
             palette.secondary,
         );
         let format = egui::TextFormat::simple(theme::regular(14.0), palette.text);
-        let mut layouter = |ui: &egui::Ui, text: &dyn egui::TextBuffer, wrap: f32| {
-            crate::bidi::layout_field(ui, text.as_str(), &format, wrap)
+        let mut layouter = |ui: &egui::Ui, text: &dyn egui::TextBuffer, _: f32| {
+            crate::bidi::layout_field(ui, text.as_str(), &format)
         };
         let question_align = if crate::bidi::base_rtl(&app.poll_draft.question) {
             Align::RIGHT
@@ -57,7 +57,7 @@ pub fn create(app: &mut App, ui: &mut egui::Ui, chat: &str) {
                 .char_limit(255)
                 .font(theme::regular(14.0))
                 .desired_width(f32::INFINITY)
-                .horizontal_align(question_align)
+                .align(egui::Align2([question_align, egui::Align::TOP]))
                 .layouter(&mut layouter),
         );
         ui.add_space(8.0);
@@ -75,10 +75,9 @@ pub fn create(app: &mut App, ui: &mut egui::Ui, chat: &str) {
             .max_height(height)
             .show(ui, |ui| {
                 let answer_format = egui::TextFormat::simple(theme::regular(14.0), palette.text);
-                let mut answer_layouter =
-                    |ui: &egui::Ui, text: &dyn egui::TextBuffer, wrap: f32| {
-                        crate::bidi::layout_field(ui, text.as_str(), &answer_format, wrap)
-                    };
+                let mut answer_layouter = |ui: &egui::Ui, text: &dyn egui::TextBuffer, _: f32| {
+                    crate::bidi::layout_field(ui, text.as_str(), &answer_format)
+                };
                 for (index, answer) in app.poll_draft.options.iter_mut().enumerate() {
                     ui.horizontal(|ui| {
                         let width = (ui.available_width() - 32.0).max(100.0);
@@ -96,7 +95,7 @@ pub fn create(app: &mut App, ui: &mut egui::Ui, chat: &str) {
                                 .char_limit(100)
                                 .font(theme::regular(14.0))
                                 .desired_width(width)
-                                .horizontal_align(answer_align)
+                                .align(egui::Align2([answer_align, egui::Align::TOP]))
                                 .layouter(&mut answer_layouter),
                         );
                         if removable
@@ -132,7 +131,7 @@ pub fn create(app: &mut App, ui: &mut egui::Ui, chat: &str) {
         }
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            widgets::switch(ui, &palette, &mut app.poll_draft.multiple);
+            widgets::switch(ui, &mut app.poll_draft.multiple);
             theme::text(
                 ui,
                 crate::i18n::gettext(locale, "Allow multiple answers"),
@@ -144,7 +143,7 @@ pub fn create(app: &mut App, ui: &mut egui::Ui, chat: &str) {
     ui.add_space(8.0);
     let valid = app.poll_draft.validated();
     if let Err(error) = valid.as_ref() {
-        theme::text(ui, *error, theme::regular(12.0), palette.dim);
+        theme::text(ui, error.said(locale), theme::regular(12.0), palette.dim);
     }
     ui.horizontal(|ui| {
         if theme::soft_button(
@@ -197,7 +196,7 @@ pub fn ballot(
     else {
         return;
     };
-    let poll_id = egui::Id::new(("poll-ballot", &message.chat, &message.id));
+    let poll_id = egui::Id::unique(("poll-ballot", &message.chat, &message.id));
     let prev_rect = ui.ctx().data(|data| data.get_temp::<Rect>(poll_id));
     let poll_hovered = prev_rect.is_some_and(|r| widgets::rect_hovered(ui, r, 2.0));
     let poll_blurred = blurred && !poll_hovered;
@@ -272,7 +271,11 @@ pub fn ballot(
                         );
                     }
                     if poll_blurred {
-                        label.paint_blurred(ui, pos2(rect.left() + 25.0, rect.top() + 6.0), palette.text);
+                        label.paint_blurred(
+                            ui,
+                            pos2(rect.left() + 25.0, rect.top() + 6.0),
+                            palette.text,
+                        );
                     } else {
                         label.paint(ui, pos2(rect.left() + 25.0, rect.top() + 6.0), palette.text);
                     }
@@ -317,7 +320,7 @@ pub fn ballot(
                     )
                 });
                 response.widget_info(|| {
-                    egui::WidgetInfo::selected(egui::WidgetType::Checkbox, active, selected, option)
+                    egui::WidgetInfo::selected(egui::Role::CheckBox, active, selected, option)
                 });
                 if active
                     && response
@@ -422,7 +425,7 @@ pub fn results_button(
     );
     let show_votes = crate::i18n::gettext(locale, "Show votes");
     response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, show_votes.as_ref())
+        egui::WidgetInfo::labeled(egui::Role::Button, enabled, show_votes.as_ref())
     });
     ui.ctx().data_mut(|data| {
         data.insert_temp(
@@ -597,7 +600,7 @@ pub fn results(app: &mut App, ui: &mut egui::Ui, chat: &str, id: &str) {
                         });
                     });
                 }
-                if voters.len() < count {
+                if !state.hide_voter_names && voters.len() < count {
                     theme::text(
                         ui,
                         crate::i18n::gettext(locale, "Participant details are not available yet"),

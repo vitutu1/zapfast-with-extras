@@ -116,8 +116,7 @@ pub fn paint(ui: &egui::Ui, galley: &egui::Galley, origin: Pos2, placements: &[S
 
 /// The bundled font alone, as a Mac or Windows machine falls back to it.
 pub fn bundled() -> &'static fastframe_emoji::Emoji {
-    static BUNDLED_EMOJI: std::sync::OnceLock<fastframe_emoji::Emoji> =
-        std::sync::OnceLock::new();
+    static BUNDLED_EMOJI: std::sync::OnceLock<fastframe_emoji::Emoji> = std::sync::OnceLock::new();
     BUNDLED_EMOJI.get_or_init(|| {
         fastframe_emoji::EmojiSetup::default()
             .system(false)
